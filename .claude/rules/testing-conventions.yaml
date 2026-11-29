@@ -1,0 +1,32 @@
+---
+description: Testing conventions for test files
+paths:
+  - "**/test_*.py"
+  - "**/*_test.py"
+  - "**/*.test.*"
+---
+
+# Testing Conventions
+
+These rules apply when creating or editing any test file.
+
+## Test structure
+- Use `pytest` with plain Python functions (no classes unless needed).
+- Name tests `test_<behavior>_<condition>_<expectation>`.
+- Arrange → Act → Assert within each test.
+
+## Fixtures & state
+- Use `@pytest.fixture` to reset shared mutable state before every test
+  (e.g. the in-memory ledger `_ACCOUNTS` and transient-call counters).
+- Never rely on test execution order; each test must be independent.
+
+## Determinism
+- Tests must run without API keys, network access, or real services.
+- Mock/stub external calls (e.g. `SimulatedModel` instead of a live Claude model).
+- Assert on structured error fields: `errorCategory`, `isRetryable`, `message`.
+
+## Coverage targets
+- Test the happy path for every tool.
+- Test each error category (transient retry, validation, permission).
+- Test the escalation hook (blocked above threshold, allowed below).
+- Test multi-concern message decomposition and unified synthesis.
