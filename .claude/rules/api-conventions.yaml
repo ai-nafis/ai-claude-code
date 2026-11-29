@@ -1,0 +1,37 @@
+---
+description: API conventions for the multi_tool_agent package
+paths:
+  - "multi_tool_agent/tools.py"
+  - "multi_tool_agent/agent.py"
+---
+
+# API Conventions (multi_tool_agent)
+
+These rules apply when editing the agentic-loop core (`tools.py`, `agent.py`).
+
+## Tool design
+- Every MCP-style tool must have a `description` that clearly states:
+  1. Its purpose
+  2. Expected inputs (names, types, required vs optional)
+  3. Boundary conditions and error behavior
+- Two tools may appear similar (e.g. `transfer_funds` vs `send_payment`). Their
+  descriptions MUST disambiguate so the agent never confuses them:
+  - `transfer_funds`: INTERNAL, between two accounts owned by the same user.
+  - `send_payment`: EXTERNAL, to a third-party payee.
+- Each tool's `inputSchema` must be a JSON Schema object with `type`, `properties`,
+  `required`, and `additionalProperties: False`.
+
+## Error handling
+- All tool errors must be `StructuredToolError` instances with:
+  - `errorCategory`: one of `transient` / `validation` / `permission`
+  - `isRetryable`: boolean
+  - `message`: human-readable
+- `transient` errors are auto-retried by the agent loop; `validation` and
+  `permission` errors are surfaced to the user and not retried.
+
+## Agentic loop
+- The loop inspects `stop_reason`:
+  - `tool_use` → execute tool(s), feed `tool_result` blocks back, continue.
+  - `end_turn` → present the final synthesized response.
+- Handle multi-concern messages by decomposing, executing each concern, and
+  synthesizing one unified answer.

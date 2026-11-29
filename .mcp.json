@@ -1,0 +1,27 @@
+{
+  "mcpServers": {
+    "project-banking-mock": {
+      "command": "python",
+      "args": [
+        "-m",
+        "multi_tool_agent.mcp_server"
+      ],
+      "cwd": ".",
+      "env": {
+        "BANKING_API_BASE_URL": "${BANKING_API_BASE_URL}",
+        "BANKING_API_KEY": "${BANKING_API_KEY}",
+        "BANKING_TIMEOUT_MS": "${BANKING_TIMEOUT_MS:-5000}"
+      },
+      "description": "Project-scoped mock banking MCP server (credentials via env vars)"
+    },
+    "project-filesystem": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "/Users/nafisalam/claude/ai-claude-code"
+      ],
+      "description": "Project filesystem MCP server for reading/writing repo files"
+    }
+  }
+}
