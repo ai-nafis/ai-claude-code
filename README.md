@@ -1,7 +1,7 @@
 # ai-claude-code
 
-Claude Certification Program exercises — Multi-Tool Agent with Escalation Logic
-(Exercise 1) and Claude Code Team Development Workflow (Exercise 2).
+1. Exercise 1 — Multi-Tool Agent with Escalation Logic
+2. Exercise 2 — Claude Code Team Development Workflow.
 
 ## Structure
 
