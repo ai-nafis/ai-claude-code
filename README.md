@@ -1,7 +1,8 @@
 # ai-claude-code
 
-1. Exercise 1 — Multi-Tool Agent with Escalation Logic
-2. Exercise 2 — Claude Code Team Development Workflow.
+Claude Certification Program exercises — Multi-Tool Agent with Escalation Logic
+(Exercise 1), Claude Code Team Development Workflow (Exercise 2), and Structured
+Data Extraction Pipeline (Exercise 3).
 
 ## Structure
 
@@ -19,6 +20,15 @@ ai-claude-code/
 │   │   └── testing-conventions.yaml Path-specific rule: test files (Exercise 2)
 │   └── skills/
 │       └── banking-agent-skill.md Project-scoped skill: context: fork + allowed-tools (Exercise 2)
+├── data_extraction_pipeline/
+│   ├── __init__.py      Package exports
+│   ├── schemas.py         JSON schemas & Pydantic models for extraction (Exercise 3)
+│   ├── models.py          SimulatedModel & AnthropicModel adapters (Exercise 3)
+│   ├── extractor.py       Extraction engine with validation-retry loop (Exercise 3)
+│   ├── fewshot.py         Few-shot examples for varied document formats (Exercise 3)
+│   ├── batch.py           Batch processor with failure handling & SLA tracking (Exercise 3)
+│   ├── review.py          Human review routing & accuracy analysis (Exercise 3)
+│   └── test_pipeline.py   Pytest suite (13 tests) (Exercise 3)
 └── multi_tool_agent/
     ├── __init__.py      Package exports
     ├── agent.py         Agentic loop, Model abstraction, SimulatedModel, AnthropicModel
@@ -67,7 +77,6 @@ avoid selection confusion.
 ### Multi-concern messages
 - The agent decomposes requests with multiple concerns, executes each tool, and
   synthesizes a unified response.
-
 ## Exercise 2 — Claude Code Team Development Workflow
 
 Team-level Claude Code configuration so standards are consistent across all
@@ -116,6 +125,56 @@ three task complexities:
 | Single-file bug fix | Low | Little — direct execution is faster |
 | Multifile library migration | Medium-High | Surfaces ripple effects before edits spread |
 | New feature with multiple valid approaches | High | Compares alternatives & gains buy-in before committing |
+## Exercise 3 — Structured Data Extraction Pipeline
+
+A Python implementation of a structured data extraction pipeline with JSON
+schema design, tool_use for structured output, validation-retry loops, few-shot
+prompting, batch processing, and human review routing. No Anthropic API key is
+required for the demo/tests — a deterministic `SimulatedModel` is used.
+
+### 1. Extraction tool with JSON schema
+`extraction_tool_schema()` defines an Anthropic-compatible tool schema generated
+from the Pydantic `DocumentExtraction` model:
+
+- **Required fields:** `title`, `authors`, `document_type`, `source_format`,
+  `confidence_scores`
+- **Optional/nullable fields:** `publication_date`, `document_type_detail`,
+  `key_findings` — the model returns `null` rather than fabricating values for
+  absent information
+- **Enum-with-other pattern:** `document_type` includes `"other"`; when
+  selected, `document_type_detail` (a string) is required
+
+### 2. Validation-retry loop
+`DocumentExtractor.extract()` drives a tool_use-based extraction flow:
+1. Call the model with the extraction tool schema + few-shot examples
+2. Validate returned `extract_document_data` arguments against Pydantic
+3. On validation failure, classify the error:
+   - `format_mismatch` (retryable) — e.g. wrong enum, wrong type. A follow-up
+     request is sent containing the document, the failed extraction, and the
+     specific validation error.
+   - `information_absent` (not retryable) — the field genuinely is not in the
+     source; null is returned without retrying.
+
+### 3. Few-shot examples
+`FEW_SHOT_EXAMPLES` demonstrates extraction from documents with varied formats:
+inline citations, bibliographies, narrative descriptions, structured tables,
+missing fields, and the enum-with-other pattern. Prepended as conversation
+messages to improve handling of structural variety.
+
+### 4. Batch processing
+`BatchProcessor.process_batch()` implements the Message Batches API pattern:
+- Submits a batch of documents (supports 100+) with unique `custom_id` per job
+- Chunks oversized documents before submission
+- Handles failures by `custom_id`, resubmitting failed documents with
+  modifications (e.g. further chunking)
+- Calculates total processing time relative to SLA constraints
+
+### 5. Human review routing
+`ReviewRouter` outputs field-level confidence scores and routes low-confidence
+extractions to human review:
+- Fields below the confidence threshold are routed to human review
+- Tracks accuracy by document type and field to verify consistent performance
+- Provides `review_rate()` and `low_confidence_fields()` for analysis
 
 ## Run the demo
 
@@ -126,9 +185,9 @@ python3 -m multi_tool_agent.main
 ## Run the tests
 
 ```bash
-/opt/anaconda3/bin/python -m pytest multi_tool_agent/test_agent.py -v
+/opt/anaconda3/bin/python -m pytest multi_tool_agent/test_agent.py data_extraction_pipeline/test_pipeline.py -v
 ```
-(Uses Python 3.13 with `pytest`; no Anthropic API key needed. 13 tests, all passing.)
+(Uses Python 3.13 with `pytest`; no Anthropic API key needed. 26 tests, all passing.)
 
 ## MCP servers
 
