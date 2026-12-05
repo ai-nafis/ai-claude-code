@@ -1,8 +1,9 @@
 # ai-claude-code
 
 Claude Certification Program exercises — Multi-Tool Agent with Escalation Logic
-(Exercise 1), Claude Code Team Development Workflow (Exercise 2), and Structured
-Data Extraction Pipeline (Exercise 3).
+(Exercise 1), Claude Code Team Development Workflow (Exercise 2), Structured
+Data Extraction Pipeline (Exercise 3), and Multi-Agent Research Pipeline
+(Exercise 4).
 
 ## Structure
 
@@ -29,14 +30,20 @@ ai-claude-code/
 │   ├── batch.py           Batch processor with failure handling & SLA tracking (Exercise 3)
 │   ├── review.py          Human review routing & accuracy analysis (Exercise 3)
 │   └── test_pipeline.py   Pytest suite (13 tests) (Exercise 3)
-└── multi_tool_agent/
+├── multi_tool_agent/
+│   ├── __init__.py      Package exports
+│   ├── agent.py         Agentic loop, Model abstraction, SimulatedModel, AnthropicModel
+│   ├── errors.py        StructuredToolError (transient/validation/permission) + helpers
+│   ├── hooks.py         EscalationHook (before_tool_call interceptor)
+│   ├── tools.py         4 MCP-style tools + ToolRegistry + default ledger
+│   ├── test_agent.py    Pytest suite (13 tests)
+│   └── main.py          Demo script
+└── research_pipeline/
     ├── __init__.py      Package exports
-    ├── agent.py         Agentic loop, Model abstraction, SimulatedModel, AnthropicModel
-    ├── errors.py        StructuredToolError (transient/validation/permission) + helpers
-    ├── hooks.py         EscalationHook (before_tool_call interceptor)
-    ├── tools.py         4 MCP-style tools + ToolRegistry + default ledger
-    ├── test_agent.py    Pytest suite (13 tests)
-    └── main.py          Demo script
+    ├── schemas.py         Pydantic models for findings, reports, errors (Exercise 4)
+    ├── subagents.py       Web search, document analysis, synthesis subagents (Exercise 4)
+    ├── coordinator.py     Coordinator agent, sequential/parallel execution (Exercise 4)
+    └── test_pipeline.py   Pytest suite (12 tests) (Exercise 4)
 
 User-level config:
   ~/.claude.json   Personal experimental MCP server added (Exercise 2)
@@ -176,6 +183,50 @@ extractions to human review:
 - Tracks accuracy by document type and field to verify consistent performance
 - Provides `review_rate()` and `low_confidence_fields()` for analysis
 
+## Exercise 4 — Multi-Agent Research Pipeline
+
+A Python implementation of a multi-agent research pipeline with coordinator
+delegation, parallel subagent execution, structured output with provenance
+tracking, error propagation, and conflict-aware synthesis. No Anthropic API key
+is required for the demo/tests — deterministic simulated subagents are used.
+
+### 1. Coordinator agent with subagent delegation
+`CoordinatorAgent` delegates research work to subagents (web search and document
+analysis) via `Task` tool calls. The coordinator's `allowed_tools` includes
+`"Task"`, and each subagent receives its research query (and document text,
+when relevant) directly in its prompt — there is no automatic context
+inheritance between subagents.
+
+### 2. Parallel subagent execution + latency measurement
+`run_parallel()` emits multiple `Task` tool calls in a single coordinator
+response, modeled as wall-clock time of the slowest subagent. `run_sequential()`
+executes calls one at a time. `latency_improvement()` compares the two modes
+and reports speedup.
+
+### 3. Structured output with provenance tracking
+Each `Finding` separates content from metadata:
+- `claim` — the substantive assertion
+- `evidence_excerpt` — supporting evidence
+- `metadata` — `FindingMetadata` with `source_url`, `source_name`,
+  `publication_date`, `credibility_score`
+
+The `SynthesisSubagent` preserves source attribution when combining findings
+into `established_findings` (multi-source agreement) and
+`contested_findings` (sources disagree).
+
+### 4. Error propagation + coverage gaps
+When a subagent times out or fails, `ErrorContext` is propagated with
+`failure_type`, `attempted_query`, `partial_results`, `retryable`, and
+`message`. The coordinator proceeds with partial results from other subagents
+and annotates the final `ResearchReport` with `coverage_gaps` for unresolved
+failures.
+
+### 5. Conflicting source data
+When two credible sources disagree (e.g., different statistics), the synthesis
+output preserves both values with source attribution in
+`contested_findings`, rather than arbitrarily selecting one. The report
+distinguishes well-established findings from contested findings.
+
 ## Run the demo
 
 ```bash
@@ -185,9 +236,9 @@ python3 -m multi_tool_agent.main
 ## Run the tests
 
 ```bash
-/opt/anaconda3/bin/python -m pytest multi_tool_agent/test_agent.py data_extraction_pipeline/test_pipeline.py -v
+/opt/anaconda3/bin/python -m pytest multi_tool_agent/test_agent.py data_extraction_pipeline/test_pipeline.py research_pipeline/test_pipeline.py -v
 ```
-(Uses Python 3.13 with `pytest`; no Anthropic API key needed. 26 tests, all passing.)
+(Uses Python 3.13 with `pytest`; no Anthropic API key needed. 38 tests, all passing.)
 
 ## MCP servers
 
